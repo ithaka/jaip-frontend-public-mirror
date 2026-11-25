@@ -3,8 +3,8 @@ import { routes } from '../../src/config/api'
 
 describe('Collections Item View', () => {
   const collection = 'reentry'
-  const filename = 'connections-2025-ny-en.pdf'
-  const spanishFilename = 'conexiones-2025-ny-es.pdf'
+  const filename = 'connections-2026-ny-en.pdf'
+  const spanishFilename = 'conexiones-2026-ny-es.pdf'
   const baseRoute = `/collections/${collection}/${filename}`
 
   const interceptCommonRequests = () => {
@@ -69,10 +69,10 @@ describe('Collections Item View', () => {
 
     cy.get('[data-cy="custom-content-jurisdiction"]')
       .should('contain', 'New York City')
-      .and('contain', '2025')
+      .and('contain', '2026')
     cy.get('[data-cy="custom-content-title"]').should(
       'contain',
-      'Connections 2025: A Free Guide for Formerly Incarcerated People in New York City',
+      'Connections 2026: A Free Guide for Formerly Incarcerated People in New York City',
     )
     cy.get('[data-cy="custom-content-description"]').should(
       'contain',
