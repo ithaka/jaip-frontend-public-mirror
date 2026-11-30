@@ -40,7 +40,7 @@
     "@ithaka/eslint-config-vue": "^6.0.0",
     "@tsconfig/node24": "^24.0.4",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^24.13.3",
+    "@types/node": "^26.6.6",
     "@types/pnpapi": "^0.0.5",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vitejs/plugin-vue-jsx": "^5.1.6",
