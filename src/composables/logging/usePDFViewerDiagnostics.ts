@@ -1,35 +1,25 @@
 import type { Ref } from 'vue'
 import {
   ViewerDiagnosticActions,
+  type LogDiagnostic,
   type ViewerDiagnostics,
-  type ViewerIndexedFields,
   type ViewerLogContext,
   type ViewerPhase,
   type ViewerSessionSnapshot,
 } from '@/interfaces/Viewer'
 import {
-  clearPDFSessionMarker,
   getErrorDetails,
   getMemoryDiagnostics,
   getPDFEnvironmentDiagnostics,
   getViewerDeviceFacts,
-  readPDFSessionMarker,
-  writePDFSessionMarker,
 } from '@/utils/viewers'
-import { isLocalStorageAvailable } from '@/utils/storage'
+import { useViewerSessionMarker } from './useViewerSessionMarker'
 
 const PAGE_RENDER_STALL_MS = 15_000
 const SLOW_LOAD_MS = 30_000
-const SESSION_HEARTBEAT_MS = 10_000
 // Caps keep a failing device from flooding the log endpoint.
 const MAX_STALL_LOGS = 5
 const MAX_WINDOW_ERROR_LOGS = 5
-
-type LogDiagnostic = (
-  action: ViewerDiagnosticActions,
-  details?: ViewerDiagnostics,
-  indexed?: ViewerIndexedFields,
-) => void
 
 /**
  * Tracks the PDF viewer's phase, timing, and render progress, sends its diagnostic logs, and keeps
@@ -44,10 +34,7 @@ export const usePDFViewerDiagnostics = (options: {
 }) => {
   const { log } = options
   const mountedAt = performance.now()
-  const sessionStartedAt = Date.now()
   const deviceFacts = getViewerDeviceFacts()
-  // Checked once; without storage, crash detection is off and pdf_environment reports it.
-  const hasLocalStorage = isLocalStorageAvailable()
 
   let phase: ViewerPhase = 'configuring_worker'
   let loadStartedAt = 0
@@ -65,7 +52,14 @@ export const usePDFViewerDiagnostics = (options: {
     { startedAt: number; timer: ReturnType<typeof setTimeout> }
   >()
   let removeLifecycleListeners: (() => void) | null = null
-  let heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  // Without storage, crash detection is off and pdf_environment reports it.
+  const marker = useViewerSessionMarker({
+    iid: options.iid.value,
+    eventUuid: options.eventUuid,
+    viewerType: 'pdf',
+    log,
+    getState: () => ({ phase, pagesRendered }),
+  })
 
   /** Merged into every viewer error and diagnostic log. */
   const getContext = (): ViewerLogContext => {
@@ -100,45 +94,10 @@ export const usePDFViewerDiagnostics = (options: {
     pagesRendered,
   })
 
-  /** Saves the last known state so a killed page leaves a trace. */
-  const writeSessionMarker = () => {
-    if (!hasLocalStorage) return
-    writePDFSessionMarker({
-      event_uuid: options.eventUuid,
-      iid: options.iid.value,
-      started_at: sessionStartedAt,
-      last_beat_at: Date.now(),
-      phase,
-      visibility: document.visibilityState,
-      pages_rendered: pagesRendered,
-      js_heap_used_mb: getMemoryDiagnostics().js_heap_used_mb,
-    })
-  }
-
   /** Changes phase and saves it to the crash marker. */
   const setPhase = (next: ViewerPhase) => {
     phase = next
-    writeSessionMarker()
-  }
-
-  /** Reports a marker left by a session that never exited cleanly (app kill or crash). */
-  const reportPreviousUncleanSession = () => {
-    if (!hasLocalStorage) return
-    const previous = readPDFSessionMarker()
-    if (!previous || previous.event_uuid === options.eventUuid) return
-    log(
-      ViewerDiagnosticActions.previous_session_unclean,
-      {
-        previous_event_uuid: previous.event_uuid,
-        previous_iid: previous.iid,
-        previous_phase: previous.phase,
-        previous_pages_rendered: previous.pages_rendered,
-        previous_js_heap_used_mb: previous.js_heap_used_mb,
-        previous_session_age_s: Math.round((previous.last_beat_at - previous.started_at) / 1000),
-        ms_since_previous_beat: Date.now() - previous.last_beat_at,
-      },
-      { previous_visibility: previous.visibility },
-    )
+    marker.write()
   }
 
   /** Logs page lifecycle changes and uncaught errors, and keeps the crash marker fresh. */
@@ -150,25 +109,25 @@ export const usePDFViewerDiagnostics = (options: {
         hidden_for_ms: !isHidden && hiddenAt ? Date.now() - hiddenAt : undefined,
       })
       if (!isHidden) hiddenAt = null
-      writeSessionMarker()
+      marker.write()
     }
     const logLifecycle = (action: ViewerDiagnosticActions) => () => {
       log(action)
-      writeSessionMarker()
+      marker.write()
     }
     const handleFreeze = logLifecycle(ViewerDiagnosticActions.page_frozen)
     const handleResume = logLifecycle(ViewerDiagnosticActions.page_resumed)
     const handlePageHide = (event: PageTransitionEvent) => {
-      log(ViewerDiagnosticActions.page_hide, { persisted: event.persisted })
+      log(ViewerDiagnosticActions.page_hide)
       // A persisted page may be restored, so only a real unload is a clean exit.
-      if (!event.persisted) clearPDFSessionMarker(options.eventUuid)
+      if (!event.persisted) stop()
     }
     const logWindowError = (message: string, details?: ViewerDiagnostics) => {
       if (windowErrorLogCount++ >= MAX_WINDOW_ERROR_LOGS) return
       log(ViewerDiagnosticActions.window_error, { error_message: message, ...details })
     }
     const handleWindowError = (event: ErrorEvent) =>
-      logWindowError(event.message, { error_source: event.filename, error_line: event.lineno })
+      logWindowError(event.message, { error_source: event.filename })
     const handleUnhandledRejection = (event: PromiseRejectionEvent) =>
       logWindowError(getErrorDetails(event.reason).message)
 
@@ -178,7 +137,6 @@ export const usePDFViewerDiagnostics = (options: {
     window.addEventListener('pagehide', handlePageHide)
     window.addEventListener('error', handleWindowError)
     window.addEventListener('unhandledrejection', handleUnhandledRejection)
-    if (hasLocalStorage) heartbeatTimer = setInterval(writeSessionMarker, SESSION_HEARTBEAT_MS)
     removeLifecycleListeners = () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       document.removeEventListener('freeze', handleFreeze)
@@ -186,8 +144,6 @@ export const usePDFViewerDiagnostics = (options: {
       window.removeEventListener('pagehide', handlePageHide)
       window.removeEventListener('error', handleWindowError)
       window.removeEventListener('unhandledrejection', handleUnhandledRejection)
-      if (heartbeatTimer) clearInterval(heartbeatTimer)
-      heartbeatTimer = null
     }
   }
 
@@ -195,15 +151,14 @@ export const usePDFViewerDiagnostics = (options: {
   const logEnvironment = (details: ViewerDiagnostics) =>
     log(ViewerDiagnosticActions.environment, {
       ...getPDFEnvironmentDiagnostics(),
-      local_storage_available: hasLocalStorage,
+      local_storage_available: marker.isAvailable,
       ...details,
     })
 
   /** Begins watching the page and checks for a session that never exited cleanly. */
   const start = () => {
-    reportPreviousUncleanSession()
+    marker.start()
     startLifecycleDiagnostics()
-    writeSessionMarker()
   }
 
   /** Stops watching. Safe to call more than once. */
@@ -212,7 +167,7 @@ export const usePDFViewerDiagnostics = (options: {
     if (phase !== 'ready') phase = 'failed'
     removeLifecycleListeners?.()
     removeLifecycleListeners = null
-    clearPDFSessionMarker(options.eventUuid)
+    marker.stop()
   }
 
   /** Starts a load attempt, including the retry, and resets its counters. */

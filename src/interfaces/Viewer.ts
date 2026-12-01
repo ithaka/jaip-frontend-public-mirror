@@ -38,8 +38,6 @@ export interface ViewerIndexedFields {
   viewer_visibility?: string
   js_heap_used_mb?: number
   device_memory_gb?: number
-  chromium_major?: number
-  connection_type?: string
   previous_visibility?: string
 }
 
@@ -74,9 +72,11 @@ export type ViewerPhase =
   | 'failed'
 
 /** Last known session state, saved so the next load can report a killed page. */
-export interface PDFSessionMarker {
+export interface ViewerSessionMarker {
   event_uuid: string
   iid: string
+  // Missing on markers written before the page viewer reported crashes.
+  viewer_type?: ViewerType
   started_at: number
   last_beat_at: number
   phase: ViewerPhase
@@ -126,15 +126,24 @@ export enum ViewerDiagnosticActions {
   page_resumed = 'pdf_page_resumed',
   page_hide = 'pdf_page_hide',
   window_error = 'pdf_window_error',
+  // Shared by both viewers; previous_viewer_type says which one died.
   previous_session_unclean = 'pdf_previous_session_unclean',
+  page_load_slow = 'page_load_slow',
+  page_first_image_opened = 'page_first_image_opened',
 }
+
+/** Sends one viewer_diagnostic log. Details go in viewer_diagnostics; indexed fields stay top-level. */
+export type LogDiagnostic = (
+  action: ViewerDiagnosticActions,
+  details?: ViewerDiagnostics,
+  indexed?: ViewerIndexedFields,
+) => void
 
 export interface ViewerError {
   message: string
   name?: string
   stack?: string
   source?: string
-  reported_stack?: string
   code?: number
   status: boolean
 }

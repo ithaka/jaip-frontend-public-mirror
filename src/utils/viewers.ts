@@ -1,5 +1,5 @@
 import type {
-  PDFSessionMarker,
+  ViewerSessionMarker,
   ViewerDiagnostics,
   ViewerError,
   ViewerIndexedFields,
@@ -141,39 +141,30 @@ export const getMemoryDiagnostics = (): {
 
 type NavigatorWithDeviceInfo = Navigator & {
   deviceMemory?: number
-  connection?: { effectiveType?: string; downlink?: number; rtt?: number; saveData?: boolean }
+  connection?: { downlink?: number; rtt?: number; saveData?: boolean }
 }
 
-/** Device facts sent at the top level of every viewer log, since logs cannot be joined by session. */
-export const getViewerDeviceFacts = (): Pick<
-  ViewerIndexedFields,
-  'device_memory_gb' | 'chromium_major' | 'connection_type'
-> => {
+/**
+ * Device fact sent at the top level of every viewer log, since Elasticsearch logs cannot be joined
+ * by session. Browser version comes from the user agent the backend already records.
+ */
+export const getViewerDeviceFacts = (): Pick<ViewerIndexedFields, 'device_memory_gb'> => {
   const nav = navigator as NavigatorWithDeviceInfo
-  const chromiumMajor = /(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]
-  return {
-    device_memory_gb: nav.deviceMemory,
-    chromium_major: chromiumMajor ? Number.parseInt(chromiumMajor, 10) : undefined,
-    connection_type: nav.connection?.effectiveType,
-  }
+  return { device_memory_gb: nav.deviceMemory }
 }
 
 /** Remaining device and network facts that explain slow or failed loads. Any value may be undefined. */
 export const getPDFEnvironmentDiagnostics = (): ViewerDiagnostics => {
   const nav = navigator as NavigatorWithDeviceInfo
   return {
-    user_agent: navigator.userAgent,
     cpu_cores: navigator.hardwareConcurrency,
     connection_downlink_mbps: nav.connection?.downlink,
     connection_rtt_ms: nav.connection?.rtt,
     save_data: nav.connection?.saveData,
     is_online: navigator.onLine,
-    has_webassembly: typeof WebAssembly === 'object',
     has_offscreen_canvas: typeof OffscreenCanvas !== 'undefined',
     has_native_image_decoder: 'ImageDecoder' in globalThis,
     device_pixel_ratio: window.devicePixelRatio,
-    screen_width: window.screen?.width,
-    screen_height: window.screen?.height,
   }
 }
 
@@ -181,7 +172,7 @@ export const getPDFEnvironmentDiagnostics = (): ViewerDiagnostics => {
 const PDF_SESSION_MARKER_KEY = 'pdfViewerSession'
 
 /** Saves viewer state for crash detection; a killed page fires no unload event. Best-effort. */
-export const writePDFSessionMarker = (marker: PDFSessionMarker): void => {
+export const writeViewerSessionMarker = (marker: ViewerSessionMarker): void => {
   try {
     localStorage.setItem(PDF_SESSION_MARKER_KEY, JSON.stringify(marker))
   } catch {
@@ -190,19 +181,19 @@ export const writePDFSessionMarker = (marker: PDFSessionMarker): void => {
 }
 
 /** The marker from an earlier session, or null. */
-export const readPDFSessionMarker = (): PDFSessionMarker | null => {
+export const readViewerSessionMarker = (): ViewerSessionMarker | null => {
   try {
     const stored = localStorage.getItem(PDF_SESSION_MARKER_KEY)
-    return stored ? (JSON.parse(stored) as PDFSessionMarker) : null
+    return stored ? (JSON.parse(stored) as ViewerSessionMarker) : null
   } catch {
     return null
   }
 }
 
 /** Removes the marker only if this session owns it. */
-export const clearPDFSessionMarker = (eventUuid: string): void => {
+export const clearViewerSessionMarker = (eventUuid: string): void => {
   try {
-    if (readPDFSessionMarker()?.event_uuid === eventUuid) {
+    if (readViewerSessionMarker()?.event_uuid === eventUuid) {
       localStorage.removeItem(PDF_SESSION_MARKER_KEY)
     }
   } catch {

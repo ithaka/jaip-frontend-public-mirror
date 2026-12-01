@@ -17,13 +17,9 @@ import { useCoreStore } from '@/stores/core'
 import { routes } from '@/config/api'
 import { useBaseURL } from '@/composables/urls'
 import type { MediaRecord } from '@/interfaces/MediaRecord'
-import {
-  ViewerControls,
-  type ViewerControlOptions,
-  type ViewerError,
-  type ViewerPhase,
-} from '@/interfaces/Viewer'
+import { ViewerControls, type ViewerControlOptions, type ViewerError } from '@/interfaces/Viewer'
 import { useLogger } from '@/composables/logging/useLogger'
+import { usePageViewerDiagnostics } from '@/composables/logging/usePageViewerDiagnostics'
 import {
   browserInFullscreen,
   exitFullscreen,
@@ -66,8 +62,6 @@ const isInFullscreen = ref(false)
 const isCSSFullscreen = ref(false)
 const error = ref<ViewerError>({ message: '', status: false, code: 0 })
 let imageViewer: OpenSeadragon.Viewer | undefined
-// Reported with errors so a failure shows whether it came from the metadata call or a page image.
-let phase: ViewerPhase = 'loading_metadata'
 let unmounted = false
 let startedSession = false
 let openGeneration = 0
@@ -78,10 +72,22 @@ const {
   startPageViewingSessionLog,
   endPageViewingSessionLog,
   pageViewerErrorLog,
+  viewerDiagnosticLog,
 } = logs.getPageViewerLogs({
   iid: props.iid,
   eventUUID: props.viewingSessionId,
-  getState: () => ({ phase, currentPage: currentPage.value, totalPages: pageCount.value }),
+  // The phase shows whether a failure came from the metadata call or a page image.
+  getState: () => ({
+    phase: diagnostics.getPhase(),
+    currentPage: currentPage.value,
+    totalPages: pageCount.value,
+  }),
+})
+const diagnostics = usePageViewerDiagnostics({
+  iid: props.iid,
+  eventUuid: props.viewingSessionId,
+  log: (action, details, indexed) =>
+    void handleWithLog(viewerDiagnosticLog({ action, details, indexed })),
 })
 const errorHeading = computed(() => {
   if (error.value.code === 404) return 'Item not found'
@@ -121,7 +127,7 @@ const showError = (failure: unknown, source: string) => {
   }
   isLoading.value = false
   void handleWithLog(pageViewerErrorLog({ error: { ...error.value }, source }))
-  phase = 'failed'
+  diagnostics.failed()
 }
 
 const routePage = () => {
@@ -137,7 +143,7 @@ const selectPage = (page: number | string) => {
   openGeneration++
   error.value.status = false
   isLoading.value = true
-  phase = 'loading_page'
+  diagnostics.setPhase('loading_page')
   imageViewer.goToPage(number - 1)
   void handleWithLog(pageSelectionLog({ previous_page: previous, new_page: number }))
   void router.replace({ params: { ...route.params, pid: number - 1 }, query: route.query })
@@ -246,6 +252,7 @@ const handleKeydown = (event: KeyboardEvent) => {
 
 onMounted(async () => {
   setupFullscreenChangeListeners(fullscreenChanged)
+  diagnostics.start()
   try {
     const response = await coreStore.$api.documents.metadata(props.iid)
     if (unmounted) return
@@ -256,7 +263,7 @@ onMounted(async () => {
       throw unavailable
     }
     pageCount.value = count
-    phase = 'loading_page'
+    diagnostics.metadataLoaded()
     currentPage.value = routePage()
     emit('page-change', currentPage.value)
     imageViewer = OpenSeadragon({
@@ -280,7 +287,7 @@ onMounted(async () => {
       if (unmounted) return
       openGeneration++
       isLoading.value = false
-      phase = 'ready'
+      diagnostics.imageOpened(count)
       error.value.status = false
       imageViewer?.viewport.setRotation(rotation.value)
       if (!startedSession) {
@@ -301,6 +308,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  diagnostics.stop()
   removeFullscreenChangeListeners(fullscreenChanged)
   if (isCSSFullscreen.value) leaveCSSFullscreen()
   else if (isInFullscreen.value) void exitFullscreen()

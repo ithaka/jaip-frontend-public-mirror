@@ -13,7 +13,7 @@ import {
   type ViewerSessionSnapshot,
   type ViewerType,
 } from '@/interfaces/Viewer'
-import { getViewerDeviceFacts } from '@/utils/viewers'
+import { getMemoryDiagnostics, getViewerDeviceFacts } from '@/utils/viewers'
 import type { PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { v4 as uuidv4 } from 'uuid'
@@ -93,11 +93,7 @@ const getPDFViewerLogs = (options: {
       ...generics.error({ message: opts.error.message, code: String(opts.error.code) }),
       event_description: `PDF viewer error in ${opts.source}: ${opts.error.message}`,
       action: 'pdf_viewer_error',
-      viewer_error: {
-        ...opts.error,
-        source: opts.source,
-        reported_stack: new Error(`PDF viewer error reported in ${opts.source}`).stack,
-      },
+      viewer_error: { ...opts.error, source: opts.source },
       itemid: options.iid.value,
       ...session(),
       ...position(),
@@ -212,6 +208,12 @@ const getPageViewerLogs = (options: {
     ...session(),
   })
 
+  // Read when the log is built. Only errors and diagnostics carry it, not every control click.
+  const health = (): ViewerIndexedFields => ({
+    viewer_visibility: document.visibilityState,
+    js_heap_used_mb: getMemoryDiagnostics().js_heap_used_mb,
+  })
+
   /** Same event type as pdf_viewer_error, so errors from both viewers are counted together. */
   const pageViewerErrorLog =
     (opts: { error: ViewerError; source: string }): (() => WorkingLog) =>
@@ -221,6 +223,25 @@ const getPageViewerLogs = (options: {
       action: 'page_viewer_error',
       viewer_error: { ...opts.error, source: opts.source },
       itemid: options.iid,
+      ...health(),
+      ...session(),
+      ...state(),
+    })
+
+  /** Non-error milestones, sent as viewer_diagnostic so they never count as viewer errors. */
+  const viewerDiagnosticLog =
+    (opts: {
+      action: ViewerDiagnosticActions
+      details?: ViewerDiagnostics
+      indexed?: ViewerIndexedFields
+    }): (() => WorkingLog) =>
+    () => ({
+      ...generics.viewerDiagnostic({
+        action: opts.action,
+        iid: options.iid,
+        details: opts.details,
+        indexed: { ...health(), ...opts.indexed },
+      }),
       ...session(),
       ...state(),
     })
@@ -231,6 +252,7 @@ const getPageViewerLogs = (options: {
     startPageViewingSessionLog,
     endPageViewingSessionLog,
     pageViewerErrorLog,
+    viewerDiagnosticLog,
   }
 }
 

@@ -1012,7 +1012,6 @@ const preparePage = async () => {
     image_decoder_disabled: DISABLE_IMAGE_DECODER,
     supports_css_round: SUPPORTS_CSS_ROUND,
     max_canvas_pixels: MAX_CANVAS_PIXELS,
-    viewer_enabled: props.enableViewer,
     missing_apis: getMissingPDFViewerAPIs().join(',') || undefined,
   })
 

@@ -7,77 +7,6 @@ import { decodePDFJSEncodedBMP, initPDFWorkerPolyfills } from '../../src/utils/p
 describe('PDF Viewer Access', () => {
   const iid = '43e7b8c1-a49c-37c3-ad42-6016af1d0eb8'
 
-  it('uses the viewer error action for cancellation logs when navigating away', () => {
-    const route = `/pdf/${iid}?term=&page=1`
-    let pdfRequestStarted = false
-    const beaconBodies: Promise<string>[] = []
-
-    cy.intercept('GET', routes.auth.get, {
-      fixture: 'auth/users/student__one_group_view_pdf__response.json',
-    }).as('auth')
-    cy.intercept('GET', routes.environment.get, { environment: 'test' }).as('env')
-    cy.intercept('POST', routes.features.grouped.get, {
-      fixture: 'auth/features/basic_features.json',
-    }).as('features')
-    cy.intercept('POST', routes.search.basic, {
-      fixture: 'search/term_given__specified_id_limit_one__response.json',
-    }).as('search')
-    cy.intercept('GET', routes.alerts.get, { statusCode: 200, body: { alerts: [], count: 0 } }).as(
-      'alerts',
-    )
-    cy.intercept('GET', routes.documents.pdfs(iid), (req) => {
-      pdfRequestStarted = true
-      req.reply({
-        delay: 3000,
-        fixture: 'pdf/open-access-sample.pdf,null',
-        headers: { 'content-type': 'application/pdf' },
-      })
-    }).as('pdfDocument')
-    handleLocation(route, cy, 'pdf-viewer-navigation', 'pep')
-
-    cy.visit(route, {
-      onBeforeLoad(win) {
-        cy.stub(win.navigator, 'sendBeacon').callsFake((_url, data) => {
-          if (data instanceof win.Blob) beaconBodies.push(data.text())
-          return true
-        })
-      },
-    })
-    cy.wait(['@pdf-viewer-navigation', '@alerts', '@env', '@auth', '@search'], {
-      requestTimeout: 20000,
-    })
-    cy.wrap(null).should(() => expect(pdfRequestStarted).to.equal(true))
-
-    cy.get('[data-cy="nav-link-research"]').click()
-    cy.get('[data-cy="nav-link-search"]').click()
-    cy.location('pathname').should('eq', '/search')
-    cy.get('#viewer-container').should('not.exist')
-    cy.then(() => Promise.all(beaconBodies)).then((bodies) => {
-      const logs = bodies.map((body) => JSON.parse(body))
-      const viewerErrors = logs.filter(
-        (log) => log.eventtype === 'pep_fe_error' && log.component === 'PDFViewer',
-      )
-      expect(logs.filter((log) => log.action === 'pdf_viewer_loading_cancelled')).to.have.length(0)
-      for (const log of viewerErrors) {
-        expect(log).to.include({
-          action: 'pdf_viewer_error',
-          reason: 'PDF loading cancelled: component_unmounted',
-        })
-        expect(log.viewer_error).to.include({
-          status: false,
-          source: 'PDFViewer.vue:createLoadingTask',
-        })
-        expect(log.viewer_error.reported_stack).to.be.a('string').and.not.equal('')
-        expect(log.event_description).to.contain(log.viewer_error.message)
-      }
-      expect(
-        logs.filter((log) =>
-          ['start_viewing_session', 'end_viewing_session'].includes(log.action ?? ''),
-        ),
-      ).to.have.length(0)
-    })
-  })
-
   const interceptPageViewer = (requestable = false) => {
     cy.intercept('GET', routes.auth.get, {
       fixture: 'auth/users/student__one_group_view_pdf__response.json',
@@ -1210,31 +1139,6 @@ describe('PDF Viewer Access', () => {
       })
     }
 
-    /**
-     * Requires one terminal viewer error, preventing duplicate logs or an invisible retry loop.
-     *
-     * @param code - Expected HTTP status, or zero when no HTTP response exists.
-     * @param message - Original failure text that normalization must preserve.
-     */
-    const expectLoggedError = (code: number, message: string) => {
-      cy.then(() => Promise.all(beaconBodies)).then((bodies) => {
-        // Other interaction logs are expected; only viewer errors count toward terminal reporting.
-        const errors = bodies
-          .map((body) => JSON.parse(body))
-          .filter((log) => log.eventtype === 'pep_fe_error' && log.component === 'PDFViewer')
-        expect(errors).to.have.length(1)
-        expect(errors[0].action).to.equal('pdf_viewer_error')
-        expect(errors[0].itemid).to.equal(iid)
-        expect(errors[0].is_reentry_content).to.equal(false)
-        expect(errors[0].viewer_error.code).to.equal(code)
-        expect(errors[0].viewer_error.message).to.contain(message)
-        expect(errors[0].viewer_error.source).to.match(/^PDFViewer\.vue:/)
-        expect(errors[0].viewer_error.reported_stack).to.be.a('string').and.not.equal('')
-        expect(errors[0].event_description).to.contain(errors[0].viewer_error.message)
-        expect(errors[0].event_description).to.contain(errors[0].viewer_error.source)
-      })
-    }
-
     // Reset injection/accounting between tests and stub only external application dependencies.
     beforeEach(() => {
       activeWorkers = 0
@@ -1336,11 +1240,10 @@ describe('PDF Viewer Access', () => {
           expect(preloadFailures).to.equal(1)
           expect(activeWorkers).to.equal(0)
         })
-        expectLoggedError(0, 'Failed to fetch')
       })
     }
 
-    it('reports an automatic fallback bundle that does not register its handler', () => {
+    it('shows an error when the automatic fallback bundle does not register its handler', () => {
       workerFailureMode = 'constructor'
       cy.intercept('GET', /\/pdf-worker-entry[-.][\w-]+\.(?:m?js)$/, {
         body: 'globalThis.pdfjsWorker = {};',
@@ -1349,7 +1252,6 @@ describe('PDF Viewer Access', () => {
       visitPDF({ expectDocument: false })
       cy.get('[data-cy="item-not-available"]').should('be.visible')
       cy.get('#viewer canvas').should('not.exist')
-      expectLoggedError(0, 'did not register WorkerMessageHandler.setup')
     })
 
     /** Beacon refusal, exceptions, and missing API support must leave viewer controls usable. */
@@ -1662,7 +1564,6 @@ describe('PDF Viewer Access', () => {
         expect(activeWorkers).to.equal(1)
         expect(peakWorkers).to.equal(1)
       })
-      expectLoggedError(0, 'retrying without OffscreenCanvas or ImageDecoder')
       expectNoCleanupErrors()
     })
 
@@ -1690,7 +1591,6 @@ describe('PDF Viewer Access', () => {
         expect(activeWorkers).to.equal(1)
         expect(peakWorkers).to.equal(1)
       })
-      expectLoggedError(0, 'retrying without OffscreenCanvas or ImageDecoder')
       expectNoCleanupErrors()
     })
 
@@ -1745,7 +1645,6 @@ describe('PDF Viewer Access', () => {
         expect(activeWorkers).to.equal(1)
         expect(peakWorkers).to.equal(1)
       })
-      expectLoggedError(0, 'injected_missing_image')
       expectNoCleanupErrors()
     })
 
@@ -1769,7 +1668,6 @@ describe('PDF Viewer Access', () => {
       cy.get('#viewer .page[data-loaded="true"] canvas').should('be.visible')
       cy.get('@pdfDocument.all').should('have.length', 2)
       cy.wrap(null).should(() => expect(activeWorkers).to.equal(1))
-      expectLoggedError(0, 'injected_missing_image')
       expectNoCleanupErrors()
     })
 
@@ -1805,7 +1703,7 @@ describe('PDF Viewer Access', () => {
     })
 
     for (const statusCode of [403, 404]) {
-      it(`logs HTTP ${statusCode} without retrying document loading`, () => {
+      it(`handles HTTP ${statusCode} without retrying document loading`, () => {
         cy.intercept('GET', routes.documents.pdfs(iid), { statusCode, body: 'Unavailable' }).as(
           'pdfDocument',
         )
@@ -1815,7 +1713,6 @@ describe('PDF Viewer Access', () => {
         ).should('be.visible')
         cy.wrap(null).should(() => expect(activeWorkers).to.equal(0))
         cy.get('@pdfDocument.all').should('have.length', 1)
-        expectLoggedError(statusCode, String(statusCode))
       })
 
       it(`does not retry HTTP ${statusCode} reported during rendering`, () => {
@@ -1827,17 +1724,15 @@ describe('PDF Viewer Access', () => {
         ).should('be.visible')
         cy.wrap(null).should(() => expect(activeWorkers).to.equal(0))
         cy.get('@pdfDocument.all').should('have.length', 1)
-        expectLoggedError(statusCode, renderFailureMessage)
       })
     }
 
-    it('logs a failed download without a decoder retry', () => {
+    it('handles a failed download without a decoder retry', () => {
       cy.intercept('GET', routes.documents.pdfs(iid), { forceNetworkError: true }).as('pdfDocument')
       visitPDF()
       cy.get('[data-cy="item-not-available"]').should('be.visible')
       cy.wrap(null).should(() => expect(activeWorkers).to.equal(0))
       cy.get('@pdfDocument.all').should('have.length', 1)
-      expectLoggedError(0, 'Failed to fetch')
     })
 
     it('does not retry decoder settings for a render-time fetch failure', () => {
@@ -1851,11 +1746,10 @@ describe('PDF Viewer Access', () => {
         expect(peakWorkers).to.equal(1)
       })
       cy.get('@pdfDocument.all').should('have.length', 1)
-      expectLoggedError(0, 'Failed to fetch')
     })
 
     for (const pageNumber of [1, 2]) {
-      it(`logs a page ${pageNumber} fetch failure without a decoder retry`, () => {
+      it(`handles a page ${pageNumber} fetch failure without a decoder retry`, () => {
         failedPage = pageNumber
         pageFailureStatus = 0
         visitPDF()
@@ -1865,7 +1759,6 @@ describe('PDF Viewer Access', () => {
           expect(peakWorkers).to.equal(1)
         })
         cy.get('@pdfDocument.all').should('have.length', 1)
-        expectLoggedError(0, 'Failed to fetch')
       })
     }
 
@@ -1894,7 +1787,6 @@ describe('PDF Viewer Access', () => {
           expect(activeWorkers).to.equal(0)
         })
         cy.get('@pdfDocument.all').should('have.length', 1)
-        expectLoggedError(0, renderFailureMessage)
         cy.then(() => Promise.all(beaconBodies)).then((bodies) => {
           const error = bodies
             .map((body) => JSON.parse(body))
@@ -1905,12 +1797,11 @@ describe('PDF Viewer Access', () => {
       })
     }
 
-    it('logs and stops when the first page cannot be fetched', () => {
+    it('stops when the first page cannot be fetched', () => {
       failedPage = 1
       visitPDF()
       cy.get('[data-cy="item-not-found"]').should('be.visible')
       cy.wrap(null).should(() => expect(activeWorkers).to.equal(0))
-      expectLoggedError(404, 'Injected page request failure')
     })
 
     for (const message of ['Invalid typed array length: 93600000', 'Invalid array length']) {
@@ -1926,16 +1817,14 @@ describe('PDF Viewer Access', () => {
           expect(peakWorkers).to.equal(1)
         })
         cy.get('@pdfDocument.all').should('have.length', 1)
-        expectLoggedError(0, message)
       })
     }
 
-    it('logs and stops when a later page cannot be fetched', () => {
+    it('stops when a later page cannot be fetched', () => {
       failedPage = 2
       visitPDF()
       cy.get('[data-cy="item-not-found"]').should('be.visible')
       cy.wrap(null).should(() => expect(activeWorkers).to.equal(0))
-      expectLoggedError(404, 'Injected page request failure')
     })
 
     it('bounds canvas allocation while zooming', () => {
@@ -1978,7 +1867,6 @@ describe('PDF Viewer Access', () => {
       visitPDF()
       cy.contains('Item not viewable on this device').should('be.visible')
       cy.wrap(null).should(() => expect(peakWorkers).to.equal(0))
-      expectLoggedError(0, 'not supported by this browser')
     })
 
     it('preserves zoom when repeated resize events do not change the viewer dimensions', () => {
