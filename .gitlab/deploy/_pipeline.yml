@@ -86,15 +86,25 @@ lint:
 e2e tests:
   image: $DOCKER_VIRTUAL/cypress/browsers:22.12.0
   stage: check
+  parallel: 4
   dependencies:
     - build app image
   extends:
     - .test
   before_script:
     - yarn install --immutable
-    - yarn build
+    - yarn build-only
   script:
-    - yarn test:e2e
+    - |
+      SPECS="$(find cypress/e2e -type f | LC_ALL=C sort | awk \
+        -v node="$CI_NODE_INDEX" -v total="$CI_NODE_TOTAL" \
+        '/\.(cy|spec)\.(js|jsx|ts|tsx)$/ {
+          if (count++ % total == node - 1)
+            specs = specs ? specs "," $0 : $0
+        } END { print specs }')"
+      test -n "$SPECS"
+      yarn exec start-server-and-test preview http://localhost:4173 \
+        "cypress run --browser chrome --e2e --spec '$SPECS'"
 
 promote image:
   stage: promote
