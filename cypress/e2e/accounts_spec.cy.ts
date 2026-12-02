@@ -652,6 +652,10 @@ describe('Account Management', () => {
 
       it('Shows group selection', () => {
         cy.get('.group-selector-combobox').should('be.visible')
+        cy.get('.group-selector-combobox')
+          .shadow()
+          .find('input')
+          .should('have.css', 'background-color', 'rgb(255, 255, 255)')
         cy.get('.group-selector-combobox').click()
         cy.get('.group-selector-combobox option').should('have.length', 3)
         cy.get('.group-selector-combobox option').eq(0).contains('All Groups', { matchCase: false })

@@ -39,7 +39,8 @@ const props = defineProps({
 })
 
 const userStore = useUserStore()
-const { groupIDs } = storeToRefs(userStore)
+const { groupIDs, isAuthenticatedAdmin, groupsWithGlobalApproval, groupsWithBulkUndo } =
+  storeToRefs(userStore)
 
 const truncateArray = ref(true)
 const filterTerm = ref('')
@@ -56,6 +57,7 @@ const displayList = computed(() => {
   }
   return filteredList.value.slice(0, length)
 })
+
 const handleArraySearch = () => {
   activeFilterTerm.value = filterTerm.value
 }
@@ -76,6 +78,33 @@ const handleSelection = async (e: InputFileEvent) => {
   })
 }
 const iconKey = ref(Array(props.initialListLength).fill(0))
+
+// Calculate the set of groups where the user has bulk undo permissions but the groups do not have global approval.
+const difference = computed(
+  () =>
+    new Set([...groupsWithBulkUndo.value].filter((id) => !groupsWithGlobalApproval.value.has(id))),
+)
+
+/**
+ * Get the tooltip text for the icon associated with the given item.
+ * The tooltip text varies based on the user's permissions and the approval status of the groups.
+ *
+ * @param item The discipline or journal item for which to get the tooltip text.
+ */
+const getIconToolTipText = (item: Discipline | Journal) => {
+  const base = `Articles in ${props.getLabel(item)} are approved and available to read.`
+  const global = `All subjects are approved and available to read.`
+  const instruction = groupsWithGlobalApproval.value.size
+    ? 'Select the checkmark icon to manage approved content at your facilities.'
+    : 'Select the checkmark icon to remove approval and confirm.'
+  // If the user is not an authenticated admin or has no bulk undo groups, only show the base tooltip.
+  if (!isAuthenticatedAdmin.value || !groupsWithBulkUndo.value.size) {
+    return base
+  }
+
+  // If the user has bulk undo groups but no difference groups, show the global tooltip.
+  return difference.value.size ? `${base} ${instruction}` : `${global} ${instruction}`
+}
 </script>
 <template>
   <div>
@@ -115,6 +144,7 @@ const iconKey = ref(Array(props.initialListLength).fill(0))
           <ul>
             <li v-for="(item, i) in displayList" :key="`item_${i}`">
               <pep-pharos-checkbox
+                class="filter-checkbox-group__checkbox"
                 :checked="initialSelections.includes(getValue(item))"
                 :value="getValue(item)"
               >
@@ -123,7 +153,7 @@ const iconKey = ref(Array(props.initialListLength).fill(0))
                     v-if="item.bulk_approval && getBulkApprovalStatus(item.bulk_approval, groupIDs)"
                     :key="iconKey[i]"
                     :tooltip-id="`approval_${item.code || item.headid}`"
-                    :text="`Articles in ${getLabel(item)} are generally approved automatically.`"
+                    :text="getIconToolTipText(item)"
                     :disc="item"
                     @render="iconKey[i] = (iconKey[i] ?? 0) + 1"
                   />
@@ -159,6 +189,11 @@ const iconKey = ref(Array(props.initialListLength).fill(0))
 
   &__label-group {
     display: inline-flex;
+  }
+
+  &__checkbox:has(pep-pharos-tooltip[open]) {
+    position: relative;
+    z-index: 1;
   }
 }
 </style>

@@ -19,6 +19,7 @@ import type { Group, GroupSelection } from '@/interfaces/Group'
 import type { SearchResponse } from '@/interfaces/SearchResponse'
 import SkipToDestination from '../SkipToDestination.vue'
 import { useLogger } from '@/composables/logging/useLogger'
+import ModalSheet from '@/components/popups/ModalSheet.vue'
 
 const props = defineProps({
   requestsPage: {
@@ -49,6 +50,7 @@ const {
   secondaryPageNo,
   selectedDisciplines,
   disciplineList,
+  allDisciplinesSelected,
   selectedJournals,
   selectedJournalIDs,
   statusStartDate,
@@ -263,8 +265,25 @@ const submitApproveAll = async () => {
     disciplines: disciplines,
     documents: bulkApproveReversals.value,
   }
+  let globalApprovalSubmitted = false
   try {
-    await coreStore.$api.approvals.bulk(args)
+    if (
+      allDisciplinesSelected.value ||
+      (!selectedDisciplines.value.length && !selectedJournalIDs.value.length)
+    ) {
+      await coreStore.$api.approvals.global({ group_ids: args.groups })
+      globalApprovalSubmitted = true
+      if (args.documents.length) {
+        await coreStore.$api.approvals.bulk({
+          groups: args.groups,
+          disciplines: [],
+          journals: [],
+          documents: args.documents,
+        })
+      }
+    } else {
+      await coreStore.$api.approvals.bulk(args)
+    }
     const msg = 'Your approval has been submitted.'
     coreStore.toast(msg, 'success')
     coreStore.$api.log({
@@ -277,7 +296,9 @@ const submitApproveAll = async () => {
     })
   } catch (err: unknown) {
     console.error(err)
-    const msg = 'There was an error and your pre-approval was not submitted.'
+    const msg = globalApprovalSubmitted
+      ? 'All subjects were approved, but the selected previously denied articles could not be approved.'
+      : 'There was an error and your approval was not submitted.'
     coreStore.toast(`Oops! ${msg}`, 'error')
   } finally {
     closeApproveAllModal()
@@ -461,15 +482,14 @@ const openSearchHelp = async () => {
           >
             Approve All
           </pep-pharos-button>
-          <pep-pharos-modal
-            id="approve-all-modal"
+          <ModalSheet
+            id="approve-all"
             :key="approveAllUpdateKey"
             :header="`Approve material`"
             :open="showApproveAllModal"
+            :has-close="true"
             size="large"
-            @pharos-modal-closed="
-              handleWithLog(closeBulkApprovalModalLog, () => (showApproveAllModal = false))
-            "
+            @close="handleWithLog(closeBulkApprovalModalLog, () => (showApproveAllModal = false))"
           >
             <p slot="description" class="mb-3">
               <span
@@ -537,21 +557,21 @@ const openSearchHelp = async () => {
                 />
               </div>
             </div>
-            <pep-pharos-button
-              slot="footer"
-              variant="secondary"
-              @click.prevent.stop="showApproveAllModal = false"
-            >
-              Cancel
-            </pep-pharos-button>
-            <pep-pharos-button
-              slot="footer"
-              :disabled="secondarySearching || !selectedGroups['bulk_approve']?.length"
-              @click.prevent.stop="handleWithLog(submitBulkApprovalLog, submitApproveAll)"
-            >
-              Submit
-            </pep-pharos-button>
-          </pep-pharos-modal>
+            <div slot="footer" class="approve-all-actions">
+              <pep-pharos-button
+                variant="secondary"
+                @click.prevent.stop="showApproveAllModal = false"
+              >
+                Cancel
+              </pep-pharos-button>
+              <pep-pharos-button
+                :disabled="secondarySearching || !selectedGroups['bulk_approve']?.length"
+                @click.prevent.stop="handleWithLog(submitBulkApprovalLog, submitApproveAll)"
+              >
+                Submit
+              </pep-pharos-button>
+            </div>
+          </ModalSheet>
         </div>
       </div>
       <div
@@ -617,6 +637,12 @@ const openSearchHelp = async () => {
   </div>
 </template>
 <style scoped lang="scss">
+.approve-all-actions {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
+  gap: var(--pharos-spacing-1-x);
+}
 // Bottom spacing lives on the results container itself (not just the pagination control) so the
 // page keeps consistent spacing above the footer even when there aren't enough results to paginate.
 .results-list.display-grid {

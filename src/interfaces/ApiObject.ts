@@ -39,6 +39,8 @@ interface AnalyticsRoutes {
 interface ApprovalsRoutes {
   bulk: (arg: BulkApprovalArgs) => Promise<AxiosResponse<unknown>>
   bulkUndo: (arg: BulkApprovalUndoArgs) => Promise<AxiosResponse<unknown>>
+  global: (arg: { group_ids: number[] }) => Promise<AxiosResponse<unknown>>
+  globalUndo: (arg: { group_ids: number[] }) => Promise<AxiosResponse<unknown>>
   deny: (arg: DenialArgs) => Promise<AxiosResponse<unknown>>
   incomplete: (arg: DenialArgs) => Promise<AxiosResponse<unknown>>
   approve: (arg: ApprovalArgs) => Promise<AxiosResponse<unknown>>

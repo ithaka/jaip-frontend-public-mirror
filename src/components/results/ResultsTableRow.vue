@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { History } from '@/interfaces/MediaRecord'
 import type { PropType } from 'vue'
+import { getStatusLabel } from '@/utils/helpers'
 
 const props = defineProps({
   isGlobal: Boolean,
@@ -22,7 +23,7 @@ const dateOptions: Intl.DateTimeFormatOptions = {
   <tr :class="[scope, 'display-grid']">
     <td>
       <span
-        ><small>{{ history.statusLabel || history.status }}</small></span
+        ><small>{{ getStatusLabel(history) }}</small></span
       >
     </td>
     <td v-if="!isGlobal">

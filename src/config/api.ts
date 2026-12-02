@@ -84,6 +84,8 @@ export const routes = {
   approvals: {
     bulk: `${global_route_prefix_versioned}/media-review/bulk`,
     bulkUndo: `${global_route_prefix_versioned}/media-review/bulk-undo`,
+    global: `${global_route_prefix_versioned}/media-review/global-approvals`,
+    globalUndo: `${global_route_prefix_versioned}/media-review/global-approvals/remove`,
     deny: `${global_route_prefix_versioned}/media-review/deny`,
     incomplete: `${global_route_prefix_versioned}/media-review/incomplete`,
     approve: `${global_route_prefix_versioned}/media-review/approve`,
@@ -204,6 +206,8 @@ export default ($axios: AxiosInstance): ApiObject => ({
   approvals: {
     bulk: (data) => $axios.post(routes.approvals.bulk, data),
     bulkUndo: (data) => $axios.post(routes.approvals.bulkUndo, data),
+    global: (data) => $axios.post(routes.approvals.global, data),
+    globalUndo: (data) => $axios.post(routes.approvals.globalUndo, data),
     deny: (data) => $axios.post(routes.approvals.deny, data),
     incomplete: (data) => $axios.post(routes.approvals.incomplete, data),
     approve: (data) => $axios.post(routes.approvals.approve, data),

@@ -80,18 +80,18 @@ describe('Media Review', () => {
 
       it('Does not let students re-request approved articles', () => {
         // There exists an approved item
-        cy.get('.search-result').contains('Status: Approved by Discipline')
+        cy.get('.search-result').contains('Status: Approved by subject')
 
         // It includes a document link
         cy.get('.search-result')
-          .contains('Status: Approved by Discipline')
+          .contains('Status: Approved by subject')
           .first()
           .parents('.search-result')
           .should('contain', 'Read')
 
         // It does not include a request button
         cy.get('.search-result')
-          .contains('Status: Approved by Discipline')
+          .contains('Status: Approved by subject')
           .first()
           .parents('.search-result')
           .find('pep-pharos-button')
@@ -477,11 +477,11 @@ describe('Media Review', () => {
           // Multiple groups have approved the first article
           cy.get('.search-result')
             .first()
-            .contains('Status: Approved by Discipline (Ithaka)')
+            .contains('Status: Approved by subject (Ithaka)')
             .should('be.visible')
           cy.get('.search-result')
             .first()
-            .contains('Status: Approved by Discipline (Ilium)')
+            .contains('Status: Approved by subject (Ilium)')
             .should('be.visible')
 
           // No one has denied it
@@ -529,7 +529,7 @@ describe('Media Review', () => {
         it('Displays status for articles', () => {
           cy.get('.search-result')
             .first()
-            .contains('Approved by discipline', { matchCase: false })
+            .contains('Approved by subject', { matchCase: false })
             .should('be.visible')
 
           cy.contains('The Sacrifices and Achievements', { matchCase: false })

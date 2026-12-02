@@ -175,6 +175,12 @@ export const useSearchStore = defineStore('search', {
     },
   },
   getters: {
+    allDisciplinesSelected(): boolean {
+      return (
+        this.disciplineList.length > 0 &&
+        this.disciplineList.every((disc) => this.selectedDisciplines.includes(disc.code))
+      )
+    },
     disciplineObject(): DisciplineObject {
       return this.disciplineList.reduce((obj, discipline) => {
         obj[discipline.code] = discipline

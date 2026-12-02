@@ -396,5 +396,21 @@ export const useUserStore = defineStore('user', {
     hasRequestsOff(): boolean {
       return this.requestPermissionStatus === RequestPermissionStatus.Off
     },
+    groupsWithGlobalApproval(): Set<number> {
+      const groups = this.groups
+        .filter((group) => {
+          return group.has_global_approval
+        })
+        .map((group) => group.id)
+      return new Set(groups)
+    },
+    groupsWithBulkUndo(): Set<number> {
+      const groups = this.groups
+        .filter((group) => {
+          return group.features['undo_bulk_approve']
+        })
+        .map((group) => group.id)
+      return new Set(groups)
+    },
   },
 })

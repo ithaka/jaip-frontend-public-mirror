@@ -7,7 +7,7 @@ import { useUserStore } from '@/stores/user'
 import { useCoreStore } from '@/stores/core'
 import { useSearchStore } from '@/stores/search'
 import { storeToRefs } from 'pinia'
-import { getStatus } from '@/utils/helpers'
+import { getStatus, getStatusLabel } from '@/utils/helpers'
 import type { MediaRecord } from '@/interfaces/MediaRecord'
 import type { ComputedRef, PropType } from 'vue'
 import { useRouter } from 'vue-router'
@@ -287,7 +287,7 @@ const { readButtonLog } = logs.getMediaHistoryLogs({
           <p>
             <small :class="{ 'text-size-xs': small }">
               <strong>Status:&nbsp;</strong>
-              <span>{{ statusData.statusLabel || statusData.status }}</span
+              <span>{{ getStatusLabel(statusData) }}</span
               ><span v-if="isAuthenticatedAdmin">&nbsp;({{ statusData.groupName }})</span> <br />
               <span v-if="statusData.createdAt">{{
                 defaultLocaleDateString(new Date(statusData.createdAt))

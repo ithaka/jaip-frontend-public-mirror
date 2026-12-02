@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Group } from '@/interfaces/Group'
 import type InputFileEvent from '@/interfaces/Events/InputEvent'
-import type { PropType } from 'vue'
+import type { ComponentPublicInstance, PropType } from 'vue'
 import { arraysAreEqual } from '@/utils/helpers'
 import { useLogger } from '@/composables/logging/useLogger'
 
@@ -110,11 +110,19 @@ const { handleWithLog, logs } = useLogger()
 const { groupSelectionLog, clearSelectionsLog } = logs.getGroupSelectorLogs({
   groups: computed(() => selectedGroups.value[props.featureName] || []),
 })
+
+const setComboboxInputBackground = (element: Element | ComponentPublicInstance | null) => {
+  if (element instanceof HTMLElement) {
+    const input = element.shadowRoot?.querySelector<HTMLInputElement>('input')
+    if (input) input.style.backgroundColor = 'white'
+  }
+}
 </script>
 
 <template>
   <div v-if="possibleGroups.length > 1" class="cols-12 mt-3 mb-6">
     <pep-pharos-combobox
+      :ref="setComboboxInputBackground"
       class="group-selector-combobox"
       :value="comboboxValue"
       @change="handleWithLog(groupSelectionLog, () => handleGroupSelection($event))"

@@ -54,6 +54,9 @@ export const hasStaticBlock = (): boolean => {
   return hsb
 }
 
+export const isGloballyApproved = (status: RequestStatusLabel): boolean =>
+  status === RequestStatusLabel.GloballyApproved
+
 export const getBulkApprovalStatus = (opts: History[] | BulkHistory[], groups: number[]) => {
   if (!opts) return false
   const numStatuses = Object.keys(opts).length
@@ -63,7 +66,7 @@ export const getBulkApprovalStatus = (opts: History[] | BulkHistory[], groups: n
     if (
       opts[i]?.groupID &&
       groups.includes(opts[i]!.groupID) &&
-      opts[i]!.status === RequestStatusLabel.Approved
+      (opts[i]!.status === RequestStatusLabel.Approved || isGloballyApproved(opts[i]!.status))
     ) {
       hasApproved = true
     }
@@ -77,6 +80,7 @@ const REQUEST_STATUS_BY_LABEL: Record<RequestStatusLabel, RequestStatus> = {
   [RequestStatusLabel.Incomplete]: RequestStatus.Incomplete,
   [RequestStatusLabel.Denied]: RequestStatus.Denied,
   [RequestStatusLabel.Approved]: RequestStatus.Approved,
+  [RequestStatusLabel.GloballyApproved]: RequestStatus.Approved,
   [RequestStatusLabel.ApprovedByDiscipline]: RequestStatus.Approved,
   [RequestStatusLabel.ApprovedByJournal]: RequestStatus.Approved,
   [RequestStatusLabel.Restricted]: RequestStatus.Restricted,
@@ -90,6 +94,8 @@ export const getStatus = (
   const status = groups[0] ? opts[groups[0]]?.status : undefined
   return status ? REQUEST_STATUS_BY_LABEL[status] : ''
 }
+
+export const getStatusLabel = (history: History): string => history.statusLabel || history.status
 
 export const getRequestPermissionStatus = (
   requestPermissions: RequestPermissions | undefined,
@@ -255,7 +261,10 @@ export const getGroupsWithStatus = (
   if (!statuses) return []
   return Object.values(statuses)
     .filter((history: History) => {
-      return history.status.toLowerCase() === status.toLowerCase()
+      return (
+        history.status.toLowerCase() === status.toLowerCase() ||
+        (status.toLowerCase() === RequestStatus.Approved && isGloballyApproved(history.status))
+      )
     })
     .map((history: History) => {
       return history.groupID

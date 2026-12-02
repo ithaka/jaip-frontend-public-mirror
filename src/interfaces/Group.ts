@@ -4,6 +4,7 @@ export interface Group {
   name: string
   role?: string
   features: FeatureBoolean
+  has_global_approval: boolean
 }
 
 export interface EditingGroup {

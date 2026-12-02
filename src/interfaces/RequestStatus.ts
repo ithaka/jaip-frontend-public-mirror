@@ -16,7 +16,8 @@ export enum RequestStatusLabel {
   Incomplete = 'Incomplete',
   Denied = 'Denied',
   Approved = 'Approved',
-  ApprovedByDiscipline = 'Approved by Discipline',
-  ApprovedByJournal = 'Approved by Journal',
+  GloballyApproved = 'All subjects approved',
+  ApprovedByDiscipline = 'Approved by subject',
+  ApprovedByJournal = 'Approved by journal',
   Restricted = 'Restricted',
 }
