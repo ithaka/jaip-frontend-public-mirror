@@ -21,7 +21,7 @@ logPageView()
           >Accessibility Statement</pep-pharos-heading
         >
         <p>
-          JSTOR Access in Prison and JSTOR Labs are committed to ensuring digital accessibility for
+          JSTOR Access in Prison and ITHAKA Labs are committed to ensuring digital accessibility for
           people with disabilities. We are continually improving the user experience for everyone,
           and applying the relevant accessibility standards and best practices.
         </p>
@@ -95,7 +95,7 @@ logPageView()
           >Assessment approach</pep-pharos-heading
         >
         <p>
-          ITHAKA & JSTOR Labs assessed the accessibility of the JSTOR Access in Prison website by
+          ITHAKA & ITHAKA Labs assessed the accessibility of the JSTOR Access in Prison website by
           self-evaluation. Remediation and validation of issues found is currently in progress.
         </p>
         <div class="accessibility__evaluation-methods">

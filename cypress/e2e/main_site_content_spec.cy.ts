@@ -39,7 +39,7 @@ describe('Main site content', () => {
 
       it('includes logos in the footer', () => {
         cy.visit('/')
-        cy.get('[data-cy="footer-jstor-labs-logo-linkless"]').should('be.visible')
+        cy.get('[data-cy="footer-ithaka-labs-logo-linkless"]').should('be.visible')
         cy.get('[data-cy="footer-mellon-logo-linkless"]').should('be.visible')
         cy.get('[data-cy="footer-ascendium-logo-linkless"]').should('be.visible')
       })
@@ -205,8 +205,8 @@ describe('Main site content', () => {
       cy.visit('/')
       cy.wait(['@index', '@alerts', '@env', '@auth'])
 
-      cy.get('[data-cy="footer-jstor-labs-logo-linkless"]').should('be.visible')
-      cy.get('[data-cy="footer-jstor-labs-logo-link"]').should('not.exist')
+      cy.get('[data-cy="footer-ithaka-labs-logo-linkless"]').should('be.visible')
+      cy.get('[data-cy="footer-ithaka-labs-logo-link"]').should('not.exist')
     })
   })
 
@@ -260,8 +260,8 @@ describe('Main site content', () => {
     it('links to Labs', () => {
       cy.visit('/')
       cy.wait(['@index', '@alerts', '@env', '@auth', '@features'])
-      cy.get('[data-cy="footer-jstor-labs-logo-linked"]').should('be.visible')
-      cy.get('[data-cy="footer-jstor-labs-logo-link"]').should('have.length', 1)
+      cy.get('[data-cy="footer-ithaka-labs-logo-linked"]').should('be.visible')
+      cy.get('[data-cy="footer-ithaka-labs-logo-link"]').should('have.length', 1)
     })
 
     it('links to home', () => {

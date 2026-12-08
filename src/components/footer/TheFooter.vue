@@ -115,21 +115,21 @@ const { footerLinkClickLog } = logs.getFooterLogs()
                 v-if="!isAuthenticatedAdmin"
                 src="@/assets/images/ITHAKA_Labs_Logo.png"
                 class="footer__logo footer__logo--labs"
-                alt="JSTOR Labs Logo"
-                data-cy="footer-jstor-labs-logo-linkless"
+                alt="ITHAKA Labs Logo"
+                data-cy="footer-ithaka-labs-logo-linkless"
               />
               <pep-pharos-link
                 v-else
-                href="https://labs.jstor.org"
-                data-cy="footer-jstor-labs-logo-link"
-                a11y-label="JSTOR Labs"
+                href="https://labs.ithaka.org"
+                data-cy="footer-ithaka-labs-logo-link"
+                a11y-label="ITHAKA Labs"
                 .isOnBackground="true"
                 subtle
                 target="_blank"
                 @click="
                   handleWithLog(
                     footerLinkClickLog({
-                      destination: 'https://labs.jstor.org',
+                      destination: 'https://labs.ithaka.org',
                     }),
                   )
                 "
@@ -137,8 +137,8 @@ const { footerLinkClickLog } = logs.getFooterLogs()
                 <img
                   src="@/assets/images/ITHAKA_Labs_Logo.png"
                   class="footer__logo footer__logo--labs"
-                  alt="JSTOR Labs Logo"
-                  data-cy="footer-jstor-labs-logo-linked"
+                  alt="ITHAKA Labs Logo"
+                  data-cy="footer-ithaka-labs-logo-linked"
                 />
               </pep-pharos-link>
             </div>
