@@ -144,7 +144,7 @@ const navigateToAlternateViewer = () => {
   // Captured before navigating, since the PDF viewer unmounts once the route changes.
   const snapshot = pdfViewer.value?.getSessionSnapshot()
   return handleWithLog(viewerModeSwitchLog({ destination, from, to, snapshot }), () =>
-    router.push(target),
+    router.replace(target),
   )
 }
 
