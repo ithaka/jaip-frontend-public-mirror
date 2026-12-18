@@ -981,7 +981,16 @@ const configurePDFJSWorker = async () => {
     if (import.meta.env.DEV) {
       await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs')
     } else {
-      await import(/* @vite-ignore */ pdfWorkerUrl)
+      try {
+        await import(/* @vite-ignore */ pdfWorkerUrl)
+      } catch (err) {
+        // Vite no longer routes non-literal imports through its preload helper, so report a stale
+        // worker bundle to the app's stale-build handler ourselves. The viewer still can't start.
+        window.dispatchEvent(
+          Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: err }),
+        )
+        throw err
+      }
     }
     return
   }

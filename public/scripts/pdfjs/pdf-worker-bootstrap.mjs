@@ -16,7 +16,18 @@ if (
   throw new Error('The PDF worker bundle URL is invalid.')
 }
 
-await import(bundleUrl.href)
+try {
+  await import(bundleUrl.href)
+} catch (error) {
+  // During PDF.js's main-thread fallback, Vite doesn't wrap PDF.js's import of this module, so
+  // report a stale bundle to the app's stale-build handler. Real workers have no window to notify.
+  if (typeof window !== 'undefined') {
+    const event = new Event('vite:preloadError', { cancelable: true })
+    event.payload = error
+    window.dispatchEvent(event)
+  }
+  throw error
+}
 
 /** Registered handler exposed for PDF.js's main-thread fake-worker fallback. */
 const WorkerMessageHandler = globalThis.pdfjsWorker?.WorkerMessageHandler
